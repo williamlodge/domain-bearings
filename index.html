@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f1ebdc">
+<title>Domain Bearings | OSINT Compass</title>
+<meta name="description" content="Map a domain from public records only: DNS, email spoofing defences, hostnames from certificate transparency, and registration data. Saves reports in your browser and shows what changed between runs.">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OSINT Compass">
+<meta property="og:title" content="Domain Bearings: passive domain recon">
+<meta property="og:description" content="Four bearings on any domain, taken from public records. Nothing is sent to the target.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="wrap masthead-in">
+    <a class="brand" href="#/" aria-label="Domain Bearings, part of OSINT Compass">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M20 6l4.6 14L20 18l-4.6 2z" class="brand-n"/><path d="M20 34l-4.6-14L20 22l4.6-2z" fill="currentColor" opacity=".3"/></svg>
+      <span>OSINT <b>Compass</b></span><span class="preview-tag">Preview</span>
+    </a>
+    <nav class="tabs" aria-label="Main">
+      <a href="#/" data-tab="lookup">Look up</a>
+      <a href="#/reports" data-tab="reports">Reports <span class="count" id="reports-count" hidden></span></a>
+      <a href="#/sources" data-tab="sources">Sources</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+  <div data-view="lookup">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Domain Bearings · passive recon</p>
+          <h1>Four bearings on any domain, taken from public records.</h1>
+          <p class="lede">DNS, mail defences, hostnames and registration, read from resolvers, certificate logs and registries. Run it again later and it shows what changed.</p>
+
+          <form id="recon" class="recon" novalidate>
+            <label for="domain">Domain</label>
+            <div class="recon-row">
+              <input id="domain" name="domain" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="example.com" aria-describedby="domain-help domain-error" required>
+              <button type="submit" id="run">Take bearings</button>
+            </div>
+            <p id="domain-error" class="field-error" role="alert" hidden></p>
+            <p id="domain-help" class="field-help">A registered domain, like <code>example.com</code>. Paths and <code>https://</code> are stripped. Nothing is sent to the domain itself.</p>
+
+            <fieldset class="bearing-picks">
+              <legend>Bearings to take</legend>
+              <label><input type="checkbox" name="mod" value="dns" checked> <span><b>N</b> DNS</span></label>
+              <label><input type="checkbox" name="mod" value="mail" checked> <span><b>E</b> Mail defences</span></label>
+              <label><input type="checkbox" name="mod" value="hosts" checked> <span><b>S</b> Hostnames</span></label>
+              <label><input type="checkbox" name="mod" value="reg" checked> <span><b>W</b> Registration</span></label>
+            </fieldset>
+            <p class="sample-line">No domain to hand? <button type="button" class="linkish" id="sample">Load a sample report</button></p>
+          </form>
+        </div>
+
+        <figure class="rose" id="rose" aria-hidden="true">
+          <svg viewBox="-58 0 516 400">
+            <circle class="rose-ring" cx="200" cy="200" r="150"/>
+            <circle class="rose-ticks" cx="200" cy="200" r="141"/>
+            <circle class="rose-ticks major" cx="200" cy="200" r="138"/>
+            <circle class="rose-inner" cx="200" cy="200" r="92"/>
+            <path class="rose-star" d="M200 70l16 114 114 16-114 16-16 114-16-114-114-16 114-16z"/>
+            <g class="rose-point" data-mod="dns"><circle cx="200" cy="50" r="23"/><text x="200" y="57">N</text><text class="rose-label" x="200" y="18">DNS</text></g>
+            <g class="rose-point" data-mod="mail"><circle cx="350" cy="200" r="23"/><text x="350" y="207">E</text><text class="rose-label side-e" x="382" y="204">MAIL</text></g>
+            <g class="rose-point" data-mod="hosts"><circle cx="200" cy="350" r="23"/><text x="200" y="357">S</text><text class="rose-label" x="200" y="394">HOSTS</text></g>
+            <g class="rose-point" data-mod="reg"><circle cx="50" cy="200" r="23"/><text x="50" y="207">W</text><text class="rose-label side-w" x="18" y="204">REG</text></g>
+            <g class="needle" id="needle">
+              <path class="needle-n" d="M200 96l13 104h-26z"/>
+              <path class="needle-s" d="M200 304l-13-104h26z"/>
+              <circle cx="200" cy="200" r="7"/>
+            </g>
+          </svg>
+        </figure>
+      </div>
+    </section>
+    <section class="report"><div class="wrap" id="live-report" hidden></div></section>
+  </div>
+
+  <div data-view="reports" hidden>
+    <section class="page">
+      <div class="wrap">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Reports</p>
+            <h1 class="page-title">Saved reports</h1>
+            <p class="panel-note" id="reports-note"></p>
+          </div>
+          <button type="button" class="danger" id="reports-clear" hidden>Delete all</button>
+        </div>
+        <div id="reports-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <div data-view="saved" hidden>
+    <section class="report"><div class="wrap">
+      <p class="back"><a href="#/reports">← All reports</a></p>
+      <div id="saved-report"></div>
+    </div></section>
+  </div>
+
+  <div data-view="sources" hidden>
+    <section class="page">
+      <div class="wrap">
+        <p class="eyebrow">Sources</p>
+        <h1 class="page-title">Where each reading comes from</h1>
+        <div class="table-scroll">
+        <table class="sources">
+          <thead><tr><th scope="col">Bearing</th><th scope="col">What you get</th><th scope="col">Read from</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><span class="pt">N</span> DNS</th><td>Address, mail, name server, text and CA-authorisation records, plus whether answers are DNSSEC-validated.</td><td>Public DNS-over-HTTPS resolvers (Cloudflare, with Google as fallback)</td></tr>
+            <tr><th scope="row"><span class="pt">E</span> Mail defences</th><td>Whether someone can send mail that looks like it's from this domain: SPF, DMARC, DKIM at common selectors, MTA-STS, TLS reporting.</td><td>The same resolvers. These are all DNS records.</td></tr>
+            <tr><th scope="row"><span class="pt">S</span> Hostnames</th><td>Subdomains that have ever had a public TLS certificate, each checked for whether it still resolves and where.</td><td>Certificate Transparency logs (Cert Spotter, crt.sh), then DNS</td></tr>
+            <tr><th scope="row"><span class="pt">W</span> Registration</th><td>Registrar, key dates, registry status codes, and the network that hosts the main address.</td><td>RDAP, the registries' structured replacement for WHOIS</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </section>
+    <section class="explain alt">
+      <div class="wrap two-col">
+        <div>
+          <p class="eyebrow">What it won't do</p>
+          <h2>Passive means passive</h2>
+          <p>Every reading comes from a third-party record that already exists. The app does not connect to the domain's servers, scan ports, guess hostnames, scrape search engines, or collect people's email addresses.</p>
+        </div>
+        <ul class="limits">
+          <li><b>A missing hostname isn't proof of absence.</b> Hosts behind a wildcard certificate, or with no public certificate, don't appear in the logs.</li>
+          <li><b>Certificate logs remember.</b> Some names listed were retired years ago. The report marks which ones still resolve.</li>
+          <li><b>DKIM can't be confirmed from outside.</b> Selectors are arbitrary names; only the common ones are tried.</li>
+          <li><b>Registrant details are usually redacted.</b> The report shows registrar and dates, not the owner.</li>
+        </ul>
+      </div>
+    </section>
+    <section class="explain">
+      <div class="wrap two-col">
+        <div>
+          <p class="eyebrow">Responsible use</p>
+          <h2>Built for people checking their own ground</h2>
+        </div>
+        <div>
+          <p>Use it to audit domains you run, to do due diligence on a vendor, or to check where a suspicious message really came from. The readings are public, but what you do next may not be: anything that touches a system (scanning, logging in, testing) needs the owner's written permission.</p>
+          <p class="privacy-note"><b>Your lookups and reports.</b> This app has no server of its own. Queries go from your browser straight to the resolvers, certificate-log services and registries named above, and they can see the domain you asked about. Saved reports stay in this browser.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <span>© <span id="year">2026</span> OSINT Compass · Domain Bearings preview</span>
+    <span>Readings are a snapshot. Verify anything important at the source.</span>
+  </div>
+</footer>
+
+<script src="assets/demo-data.js" defer></script>
+<script src="assets/engine.js" defer></script>
+<script src="assets/store.js" defer></script>
+<script src="assets/app.js" defer></script>
+</body>
+</html>
